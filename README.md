@@ -10,6 +10,14 @@ https://junswat.github.io/Claude-PWA-PieAngleChecker/
 
 このURLをスマートフォンのブラウザで開いてください。
 
+> **初回公開時の設定について**
+> このツールは `claude/pwa-deployment-sh3wt5` ブランチにファイルを置き、GitHub Pagesの配信元として使っています（リポジトリに `main` ブランチがまだ無いため）。
+> まだ上記URLが表示されない場合は、GitHubの当該リポジトリで以下を確認してください。
+> 1. `Settings` → `Pages` を開く
+> 2. `Source` を `Deploy from a branch` にする
+> 3. ブランチを `claude/pwa-deployment-sh3wt5`、フォルダを `/(root)` にして `Save`
+> 4. 数分後に上記URLが公開される
+
 ## 2. iPhone（Safari）でホーム画面に追加する手順
 
 1. Safariで上記の公開URLを開く
@@ -35,7 +43,7 @@ https://junswat.github.io/Claude-PWA-PieAngleChecker/
 1. 修正したいファイル（`index.html` など）をテキストエディタで編集する
 2. **`sw.js` を開き、1行目付近の `CACHE_NAME` の数字を1つ上げる**
    例：`"pie-angle-v1"` → `"pie-angle-v2"`
-3. 変更をコミットして、`main` ブランチに `git push` する
+3. 変更をコミットして、`claude/pwa-deployment-sh3wt5` ブランチ（GitHub Pagesの配信元ブランチ）に `git push` する
 4. GitHub Pagesに反映されるまで、数分待つ
 
 > **注意：手順2（バージョン番号の更新）を忘れないでください。**
