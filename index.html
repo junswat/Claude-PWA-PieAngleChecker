@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#14161a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="./manifest.json">
+<link rel="icon" href="./icons/icon-192.png">
+<link rel="apple-touch-icon" href="./icons/icon-192.png">
+<title>円グラフ角度チェッカー</title>
+<style>
+  :root{
+    --bg:#14161a; --panel:#1b1e24; --line:#2b303a;
+    --text:#e7e9ee; --muted:#98a1b0; --accent:#5aa9ff; --accent-dim:rgba(90,169,255,.18);
+    --warn:#ff8f8f;
+    /* iPhoneのノッチ・ホームインジケータを避けるための余白 */
+    --safe-t: env(safe-area-inset-top, 0px);
+    --safe-r: env(safe-area-inset-right, 0px);
+    --safe-b: env(safe-area-inset-bottom, 0px);
+    --safe-l: env(safe-area-inset-left, 0px);
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0;
+    padding:calc(20px + var(--safe-t)) calc(16px + var(--safe-r)) calc(20px + var(--safe-b)) calc(16px + var(--safe-l));
+    background:var(--bg); color:var(--text);
+    font-family:"Yu Gothic UI","Meiryo",system-ui,sans-serif;
+    display:flex; justify-content:center;
+  }
+  .wrap{width:100%; max-width:780px}
+  h1{font-size:14px; font-weight:600; letter-spacing:.08em; color:var(--muted); margin:0 0 16px}
+
+  /* スマホ縦画面：1カラム構成（ダイヤルが上、操作パネルが下） */
+  .grid{display:flex; flex-direction:column; gap:16px; align-items:stretch}
+  .panel{background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:20px}
+  .dial{flex:0 0 auto; display:flex; align-items:center; justify-content:center}
+  .dial svg{width:100%; height:auto; max-width:320px; display:block}
+  .ctrl{flex:1 1 auto; display:flex; flex-direction:column}
+
+  label{display:block; font-size:13px; letter-spacing:.06em; color:var(--muted); margin-bottom:8px}
+
+  input[type=number]{
+    width:100%; background:#0f1115; border:1px solid var(--line); border-radius:6px;
+    color:var(--text); font-size:26px; padding:12px; font-variant-numeric:tabular-nums;
+    min-height:44px;
+  }
+  input[type=number]:focus{outline:2px solid var(--accent); outline-offset:1px; border-color:transparent}
+
+  /* レンジスライダー：指で操作しやすいよう、トラック・つまみを拡大 */
+  input[type=range]{
+    width:100%; margin:18px 0 0; accent-color:var(--accent);
+    height:44px; padding:0; background:transparent;
+  }
+  input[type=range]::-webkit-slider-runnable-track{
+    height:6px; border-radius:3px; background:var(--line);
+  }
+  input[type=range]::-webkit-slider-thumb{
+    -webkit-appearance:none; appearance:none;
+    width:28px; height:28px; border-radius:50%;
+    background:var(--accent); border:3px solid #0f1115;
+    margin-top:-11px; cursor:pointer;
+  }
+  input[type=range]::-moz-range-track{
+    height:6px; border-radius:3px; background:var(--line);
+  }
+  input[type=range]::-moz-range-thumb{
+    width:28px; height:28px; border-radius:50%;
+    background:var(--accent); border:3px solid #0f1115; cursor:pointer;
+  }
+
+  .field + .field{margin-top:22px}
+  .msg{min-height:18px; margin-top:6px; font-size:12px; color:var(--warn)}
+  .readout{margin-top:auto; padding-top:20px; border-top:1px solid var(--line)}
+  .deg{font-size:46px; line-height:1.1; font-variant-numeric:tabular-nums; letter-spacing:-.01em}
+  .deg small{font-size:20px; color:var(--muted); margin-left:2px}
+  .sub{margin-top:10px; font-size:13px; line-height:2; color:var(--muted); font-variant-numeric:tabular-nums}
+  .sub b{color:var(--text); font-weight:600}
+
+  /* 画面幅760px以上（PC）では横並びレイアウトに戻す */
+  @media (min-width:760px){
+    .grid{flex-direction:row; flex-wrap:wrap}
+    .dial{flex:0 0 auto}
+    .dial svg{width:320px; max-width:320px}
+    .ctrl{flex:1 1 280px}
+  }
+
+  @media (prefers-reduced-motion:reduce){ .dial svg{transition:none} }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>円グラフ角度チェッカー</h1>
+  <div class="grid">
+
+    <div class="panel dial">
+      <svg id="svg" viewBox="0 0 320 320" role="img" aria-label="角度表示ダイヤル">
+        <g id="ticks"></g>
+        <circle cx="160" cy="160" r="126" fill="none" stroke="#2b303a" stroke-width="1"/>
+        <path id="sector" fill="var(--accent-dim)" stroke="none"/>
+        <g id="needle">
+          <line x1="160" y1="160" x2="160" y2="34" stroke="var(--accent)" stroke-width="2"/>
+          <circle cx="160" cy="34" r="4" fill="var(--accent)"/>
+        </g>
+        <circle cx="160" cy="160" r="3.5" fill="#e7e9ee"/>
+      </svg>
+    </div>
+
+    <div class="panel ctrl">
+      <div class="field">
+        <label for="pct">パーセンテージ（0.1 〜 100）</label>
+        <input id="pct" type="number" min="0.1" max="100" step="0.1" value="25" inputmode="decimal">
+        <input id="slider" type="range" min="0.1" max="100" step="0.1" value="25" aria-label="パーセンテージ スライダー">
+        <div class="msg" id="msg"></div>
+      </div>
+
+      <div class="field">
+        <label for="degIn">角度から逆算（0.36 〜 360°）</label>
+        <input id="degIn" type="number" min="0.36" max="360" step="0.1" value="90" inputmode="decimal">
+      </div>
+
+      <div class="readout">
+        <div class="deg"><span id="degText">90</span><small>°</small></div>
+        <div class="sub">
+          度分表記　<b id="dms">90°00′</b><br>
+          残りの角度　<b id="rest">270°</b><br>
+          時計の針　<b id="clock">15分の位置</b><br>
+          換算　1% = 3.6°／10% = 36°
+        </div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<script>
+"use strict";
+const CX = 160, CY = 160, R = 126;
+
+const $ = id => document.getElementById(id);
+const pctInput = $("pct"), slider = $("slider"), degIn = $("degIn"), msg = $("msg");
+const sector = $("sector"), needle = $("needle");
+const degText = $("degText"), dms = $("dms"), rest = $("rest"), clock = $("clock");
+
+/* --- 目盛りを描く（5%ごとに短い線、25%ごとに長い線＋ラベル） --- */
+(function drawTicks(){
+  const g = $("ticks");
+  let s = "";
+  for (let p = 0; p < 100; p += 5) {
+    const major = p % 25 === 0;
+    const deg = p * 3.6;
+    const [x1, y1] = polar(deg, major ? R - 12 : R - 6);
+    const [x2, y2] = polar(deg, R);
+    s += `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${major ? '#4b525f' : '#333944'}" stroke-width="1"/>`;
+    if (major) {
+      const [lx, ly] = polar(deg, R + 16);
+      s += `<text x="${lx}" y="${ly}" fill="#98a1b0" font-size="11" text-anchor="middle" dominant-baseline="middle">${p}%</text>`;
+    }
+  }
+  g.innerHTML = s;
+})();
+
+/* 12時方向を0°とし、時計回りに deg 度進んだ点の座標 */
+function polar(deg, radius){
+  const t = (deg - 90) * Math.PI / 180;
+  return [CX + radius * Math.cos(t), CY + radius * Math.sin(t)];
+}
+
+function sectorPath(deg){
+  if (deg <= 0) return "";
+  if (deg >= 359.999) {
+    return `M${CX},${CY - R} A${R},${R} 0 1 1 ${CX - 0.01},${CY - R} Z`;
+  }
+  const [x, y] = polar(deg, R);
+  return `M${CX},${CY} L${CX},${CY - R} A${R},${R} 0 ${deg > 180 ? 1 : 0} 1 ${x.toFixed(3)},${y.toFixed(3)} Z`;
+}
+
+/* --- 描画 --- */
+let current = 0, rafId = null;
+
+function draw(deg){
+  sector.setAttribute("d", sectorPath(deg));
+  needle.setAttribute("transform", `rotate(${deg.toFixed(3)} ${CX} ${CY})`);
+}
+
+function animateTo(deg, animate){
+  cancelAnimationFrame(rafId);
+  const from = current, delta = deg - from;
+  const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const dur = (!animate || reduce) ? 0 : Math.min(900, Math.max(160, Math.abs(delta) * 2.2));
+  if (dur === 0) { current = deg; draw(current); return; }
+  const t0 = performance.now();
+  const step = now => {
+    const k = Math.min(1, (now - t0) / dur);
+    const e = 1 - Math.pow(1 - k, 3);      // 終わりにゆっくり止まる
+    current = from + delta * e;
+    draw(current);
+    if (k < 1) rafId = requestAnimationFrame(step);
+  };
+  rafId = requestAnimationFrame(step);
+}
+
+/* --- 数値の整形 --- */
+const trim = n => String(Number(n.toFixed(2)));   // 180.00 → "180"
+
+function toDMS(deg){
+  const d = Math.floor(deg);
+  const m = Math.round((deg - d) * 60);
+  return m === 60 ? `${d + 1}°00′` : `${d}°${String(m).padStart(2, "0")}′`;
+}
+
+/* --- 更新処理 --- */
+function update(pct, opts){
+  const o = opts || {};
+  const deg = pct * 3.6;
+
+  degText.textContent = trim(deg);
+  dms.textContent = toDMS(deg);
+  rest.textContent = trim(360 - deg) + "°";
+  clock.textContent = trim(deg / 6) + "分の位置";
+
+  if (!o.skipPct)    pctInput.value = trim(pct);
+  if (!o.skipSlider) slider.value = pct;
+  if (!o.skipDeg)    degIn.value = trim(deg);
+
+  animateTo(deg, o.animate);
+}
+
+function readPct(el, opts){
+  const v = parseFloat(el.value);
+  if (Number.isNaN(v)) { msg.textContent = "数値を入力してください。"; return; }
+  if (v < 0.1 || v > 100) {
+    msg.textContent = "0.1 〜 100 の範囲で入力してください。";
+    return;
+  }
+  msg.textContent = "";
+  update(v, opts);
+}
+
+pctInput.addEventListener("input", () => readPct(pctInput, { skipPct: true, animate: true }));
+slider.addEventListener("input", () => readPct(slider, { skipSlider: true, animate: false }));
+
+degIn.addEventListener("input", () => {
+  const d = parseFloat(degIn.value);
+  if (Number.isNaN(d)) return;
+  if (d < 0.36 || d > 360) { msg.textContent = "角度は 0.36 〜 360° の範囲です。"; return; }
+  msg.textContent = "";
+  update(d / 3.6, { skipDeg: true, animate: true });
+});
+
+/* 入力欄を離れたときに範囲内へ丸める */
+pctInput.addEventListener("blur", () => {
+  const v = parseFloat(pctInput.value);
+  if (Number.isNaN(v)) { update(parseFloat(slider.value), {}); msg.textContent = ""; return; }
+  update(Math.min(100, Math.max(0.1, v)), { animate: true });
+  msg.textContent = "";
+});
+
+update(25, { animate: false });
+
+/* --- Service Worker 登録（オフライン動作用） ---
+   file:// でローカルに開いた場合は Service Worker が使えずエラーになるため、
+   try/catch で握りつぶし、ツール本体の機能には影響しないようにする */
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", () => {
+    try {
+      navigator.serviceWorker.register("./sw.js").catch(() => {});
+    } catch (e) {
+      // file:// で開いた場合などはここに来るが、無視してよい
+    }
+  });
+}
+</script>
+</body>
+</html>
